@@ -10,6 +10,8 @@ import { Shoes, paintShoe } from './garments/shoes.js';
 import { Occluders } from './garments/occluders.js';
 import { paintTee, paintPants, designsVersion, preloadDesigns } from './garments/designs.js';
 
+const NO_HANDS = { left: null, right: null };
+
 let session = null;
 
 function param(params, key) {
@@ -33,6 +35,8 @@ class Session {
     };
     this.sourceName = param(opts.params, 'source') || 'camera';
     this.poseMode = param(opts.params, 'pose');
+    // ?hands=0: only touch, mouse and keyboard work the menu. The live demo uses it, because the person in its clip is not the visitor.
+    this.handControl = param(opts.params, 'hands') !== '0';
     this.body = new BodyModel();
     this.occluders = new Occluders();
     this.garments = { top: null, bottom: null, shoes: null };
@@ -423,7 +427,7 @@ class Session {
           return st.sources || [];
         } catch { return []; }
       },
-      getHands() { return self.hands; },
+      getHands() { return self.handControl ? self.hands : NO_HANDS; },
       // Picture filters. ui.js shows the filter control only when the controller offers these.
       filters: FILTERS.slice(),
       getFilter() { return self.renderer ? self.renderer.getFilter() : 'natural'; },

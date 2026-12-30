@@ -15,6 +15,10 @@
   p { margin: 0; flex: 1 1 300px; font-size: 14px; color: var(--color-text-secondary); }
   a { color: var(--color-accent); font-size: 14px; }
   iframe { flex: 1; width: 100%; border: 0; }
+  /* On a phone the menu would stand in front of the clothes. A frame that sticks out on the left puts the person beside it. */
+  @media (max-width: 600px) and (orientation: portrait) {
+    iframe.trying-on { width: calc(100% + 150px); margin-left: -150px; }
+  }
 </style>
 </head>
 <body>
@@ -24,6 +28,15 @@
   <a href="https://github.com/2xDeveloper/smart-mirror">Code on GitHub</a>
 </header>
 <iframe title="The try-on screen of the mirror"
-  src="../?mode=tryon&amp;source=clip:show_outfit&amp;pose=truth&amp;top=graphic_tee&amp;bottom=indigo_jeans&amp;shoes=white_sneakers"></iframe>
+  src="../?mode=tryon&amp;source=clip:show_outfit&amp;pose=truth&amp;hands=0&amp;top=graphic_tee&amp;bottom=indigo_jeans&amp;shoes=white_sneakers"></iframe>
+<script>
+  const frame = document.querySelector('iframe');
+  frame.addEventListener('load', () => {
+    const page = frame.contentDocument.documentElement;   // the mirror writes "mirror" or "tryon" into data-mode
+    const update = () => frame.classList.toggle('trying-on', page.dataset.mode === 'tryon');
+    new MutationObserver(update).observe(page, { attributeFilter: ['data-mode'] });
+    update();
+  });
+</script>
 </body>
 </html>
