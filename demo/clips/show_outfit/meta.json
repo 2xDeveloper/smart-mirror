@@ -1,0 +1,26 @@
+{
+ "name": "show_outfit",
+ "fps": 30,
+ "frames": 570,
+ "w": 1280,
+ "h": 720,
+ "labelW": 320,
+ "labelH": 180,
+ "character": "Xbot",
+ "bodyShape": "average",
+ "motion": "show_outfit",
+ "camera": {
+  "height": 1.6,
+  "pitchDeg": 7,
+  "vfovDeg": 45
+ },
+ "still": "room.jpg",
+ "sim": {
+  "outfit": "casual",
+  "clipSource": "Xbot",
+  "shutterFrames": 0.55,
+  "subframes": 4,
+  "jpegQuality": 0.85,
+  "notes": "Computer-made person. The character models are for local testing only."
+ }
+}

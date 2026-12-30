@@ -98,11 +98,11 @@ export class StreamSource {
 
 // PC dev source: clip frames plus truth poses, or a recorded .smb stream. No server tracking.
 export class ReplaySource {
-  constructor({ clip, poseMode = 'truth', loop = true, recording = null, base = '/clips', onBundle, onStatus }) {
+  constructor({ clip, poseMode = 'truth', loop = true, recording = null, base = 'clips', onBundle, onStatus }) {
     this.clip = clip;
     this.poseMode = poseMode;
     this.loop = loop;
-    this.recording = recording || `/recordings/${clip}_full.smb`;
+    this.recording = recording || `recordings/${clip}_full.smb`;
     this.base = base;
     this.onBundle = onBundle;
     this.onStatus = onStatus || (() => {});
@@ -139,17 +139,20 @@ export class ReplaySource {
       this.poseMode = 'truth';
     }
     const u = `${this.base}/${this.clip}`;
-    const [meta, idx, truth, labels] = await Promise.all([
-      fetch(`${u}/meta.json`).then(okJson),
-      fetch(`${u}/frames.idx`).then(okBuf),
+    const meta = await fetch(`${u}/meta.json`).then(okJson);
+    // A clip without the person has one picture for all frames (meta.still) and packed labels, so it is small enough for the web.
+    const [idx, still, truth, labels] = await Promise.all([
+      meta.still ? null : fetch(`${u}/frames.idx`).then(okBuf),
+      meta.still ? fetch(`${u}/${meta.still}`).then(okBuf) : null,
       fetch(`${u}/truth.json`).then(okJson),
-      fetch(`${u}/labels.bin`).then(okBuf),
+      meta.still ? fetch(`${u}/labels.bin.gz`).then(okGzip) : fetch(`${u}/labels.bin`).then(okBuf),
     ]);
     this.meta = meta;
     this.frames = meta.frames;
     this.fps = meta.fps || 30;
     this.w = meta.w; this.h = meta.h;
-    this.idx = new Uint32Array(idx);
+    this.idx = idx && new Uint32Array(idx);
+    this.still = still;
     this.truth = truth;
     this.labels = new Uint8Array(labels);
     this.labelW = meta.labelW; this.labelH = meta.labelH;
@@ -183,6 +186,7 @@ export class ReplaySource {
       const msg = parseMessage(this.rec.slice(e.start, e.start + e.len));
       return msg.jpeg.slice().buffer;
     }
+    if (this.still) return this.still.slice(0);
     const a = this.idx[i], b = this.idx[i + 1];
     const r = await fetch(this.mjpeg, { headers: { Range: `bytes=${a}-${b - 1}` } });
     return r.arrayBuffer();
@@ -227,3 +231,7 @@ export class ReplaySource {
 
 function okJson(r) { if (!r.ok) throw new Error(`fetch failed ${r.url} ${r.status}`); return r.json(); }
 function okBuf(r) { if (!r.ok) throw new Error(`fetch failed ${r.url} ${r.status}`); return r.arrayBuffer(); }
+function okGzip(r) {
+  if (!r.ok) throw new Error(`fetch failed ${r.url} ${r.status}`);
+  return new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
+}

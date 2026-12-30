@@ -23,5 +23,5 @@ The scans were made smaller and packed for the renderer by `tools/garment_captur
 
 - BlazePose body tracking model, from Google's MediaPipe model storage (Apache License 2.0).
 - Character models of the simulator, from the [three.js examples](https://github.com/mrdoob/three.js/tree/dev/examples/models/gltf). They belong
-  to their makers.
+  to their makers. The clip of the live demo uses the movement and the outline of one of them, X Bot from Mixamo, but does not show it.
 - Weather data from [Open-Meteo](https://open-meteo.com/) (CC BY 4.0), and a rough location from [ipapi.co](https://ipapi.co/).

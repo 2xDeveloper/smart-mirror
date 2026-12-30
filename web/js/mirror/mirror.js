@@ -9,7 +9,7 @@ import { createWeather } from './weather.js';
 
 const $ = id => document.getElementById(id);
 const ZONE_KEY = 'mirror.timeZone';
-const STATUS_URL = '/api/status';
+const STATUS_URL = 'api/status';
 const STATUS_TIMEOUT_MS = 5000;
 
 function readStoredZone() {

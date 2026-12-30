@@ -895,6 +895,21 @@ export function makePlan(kind, frames, fps, camera, rigDim, gaitNatural, opts = 
       { dwell: { dur: 1.2, yawTo: 90 } },
       { walk: { segs: [{ line: 1.8 }, { r: 0.38, deg: 180 }, { line: 3.6 }, { r: 0.38, deg: 180 }, { line: 3.6 }, { r: 0.38, deg: 180 }, { line: 3.6 }], speed: cruise, arcSpeed: arcV, vStart: 0.05, vEnd: 0.1 } },
     ], frames, fps);
+  } else if (kind === 'show_outfit') {
+    // Walks in from outside the picture, faces the mirror, turns all the way around, lifts the arms and walks out on the other side.
+    // The first and the last frame are empty, so the clip repeats without a jump.
+    const zNear = 0.55, outside = 3.5;
+    plan.track = buildRootTrack([
+      { walk: { start: [-outside, zNear], heading: 90, segs: [{ line: outside }], speed: cruise, arcSpeed: arcV, vStart: cruise, vEnd: 0.05 } },
+      { dwell: { dur: 0.9, yawTo: 0 } },
+      { dwell: { dur: 2.0 } },
+      { dwell: { dur: 5.0, yawTo: 360 } },
+      { dwell: { dur: 3.6 } },
+      { dwell: { dur: 0.9, yawTo: 450 } },
+      { walk: { segs: [{ line: outside }], speed: cruise, arcSpeed: arcV, vStart: 0.05, vEnd: cruise } },
+    ], frames, fps);
+    const lift = poseTimeline([[0, null], [11.4, 'tpose'], [13.2, null]], 0.9);
+    plan.arms = (t) => ({ L: lift(t), R: lift(t) });
   } else if (kind === 'walk_toward') {
     // Away and back along the camera axis. Near end about 2.55 m: feet just leave the frame, a real thing that happens.
     const zFar = -1.35, len = 2.75, r = 0.3;

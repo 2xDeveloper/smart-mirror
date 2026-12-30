@@ -10,7 +10,7 @@ the mirror works on real people.
 ## Characters are not included
 
 The character models come from the [three.js examples](https://github.com/mrdoob/three.js/tree/dev/examples/models/gltf). They belong to
-their makers, so neither the models nor the clips made from them are in this repository. This downloads them for local testing:
+their makers, so neither the models nor clips that show them are in this repository. This downloads them for local testing:
 
 ```
 bash sim/fetch_assets.sh
@@ -25,6 +25,7 @@ node sim/render_clips.mjs                              all 13 clips (about 1 GB 
 node sim/render_clips.mjs --only walk_across,arms      just these clips
 node sim/render_clips.mjs --only arms --seconds 2      a short version, for a quick check
 node sim/render_clips.mjs --only arms --stills 0,300   single frames into sim/debug/stills
+node sim/render_clips.mjs --outdir demo/clips --only show_outfit   the clip of the live demo, without the person
 node sim/check_clips.mjs                               checks the files, the alignment of the truth and foot sliding
 node tools/eval_fit.mjs --every=5                      how much of each body part the clothes cover
 ```

@@ -24,3 +24,7 @@ export const CLIPS = [
   { name: 'walk_stop', ...XBOT, bodyShape: 'average', motion: 'walk_stop', seconds: 15 },
   { name: 'evening_walk', ...RPM, bodyShape: 'average', motion: 'walk_stop', seconds: 15, lighting: 'evening' },
 ];
+
+// The clip of the live demo (demo/clips). The person is left out of the picture, because the character models may not be shared: one
+// picture of the empty room for all frames, and the labels packed.
+export const DEMO_CLIP = { name: 'show_outfit', ...XBOT, bodyShape: 'average', motion: 'show_outfit', seconds: 19, person: false };

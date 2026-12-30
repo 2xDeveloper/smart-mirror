@@ -111,7 +111,7 @@ class Session {
     // rec:<path> replays a recorded stream from /recordings/<path>.smb (dev server only).
     const r = /^rec:([A-Za-z0-9_/-]+)$/.exec(name);
     if (r) {
-      const src = new ReplaySource({ clip: null, poseMode: 'recorded', recording: `/recordings/${r[1]}.smb`, onBundle });
+      const src = new ReplaySource({ clip: null, poseMode: 'recorded', recording: `recordings/${r[1]}.smb`, onBundle });
       this.source = src;
       await src.load();
       if (this.stopped) { src.stop(); return; }
@@ -125,7 +125,7 @@ class Session {
       else {
         // The dev server has no stream, so clips replay locally.
         try {
-          const st = await fetch('/api/status').then((r) => r.json());
+          const st = await fetch('api/status').then((r) => r.json());
           this.apiSources = st.sources;
           if (st.dev) replay = true;
         } catch { replay = false; }
@@ -305,7 +305,8 @@ class Session {
     const r = this.renderer;
     if (this.geometryReady && this.body.present > 0.002) {
       r.pxPerM = this.body.pxPerM;
-      r.render(this.drawList, this.drawCount, this.occl.first, this.occl.count, this.vertsUsed);
+      const hiders = this.source?.still ? 0 : this.occl.count; // no person in the picture: no real arm that belongs in front
+      r.render(this.drawList, this.drawCount, this.occl.first, hiders, this.vertsUsed);
     } else {
       r.render(this.drawList, 0, 0, 0, 0);
     }
@@ -418,7 +419,7 @@ class Session {
       setSource(name) { return self._openSource(name).catch((e) => console.warn('[tryon] setSource', e)); },
       async listSources() {
         try {
-          const st = await fetch('/api/status').then((r) => r.json());
+          const st = await fetch('api/status').then((r) => r.json());
           return st.sources || [];
         } catch { return []; }
       },

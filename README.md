@@ -5,6 +5,9 @@
 A mirror for the wall that shows the time and the weather, and can also dress the person in front of it in 3D clothes that follow
 them live. Everything runs on one Raspberry Pi 5 with a webcam, behind a sheet of two-way mirror.
 
+[Try it in your browser](https://2xdeveloper.github.io/smart-mirror/demo/): pick an outfit and watch it follow a simulated person, who
+is left out of the picture so that only the clothes show.
+
 ![The try-on screen with a T-shirt, jeans and shoes, and the outfit panel on the right](docs/try-on.jpg)
 
 *The try-on screen. The room is a computer-made test scene and the simulated person is left out, so only the clothes show.*
@@ -57,10 +60,10 @@ npm ci
 npm run dev
 ```
 
+- `http://127.0.0.1:8090/demo/` is the live demo: moving clothes and the outfit panel.
 - `http://127.0.0.1:8090/` is the home screen. There is no weather here, because that comes from the Python server.
-- `http://127.0.0.1:8090/tryon-ui-test.html` is the outfit panel with a pretend camera.
 
-To see the clothes move, render a test clip. This needs Google Chrome and downloads three character models, about 8 MB:
+To see the clothes on a person, render a test clip. This needs Google Chrome and downloads three character models, about 8 MB:
 
 ```
 bash sim/fetch_assets.sh

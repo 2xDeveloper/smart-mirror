@@ -3,7 +3,7 @@
 
 import { iconNameFor, iconSvg } from './icons.js';
 
-const URL = '/api/weather';
+const URL = 'api/weather';
 const POLL_OK_MS = 15 * 60 * 1000;
 const RETRY_MS = [2, 5, 15].map(min => min * 60 * 1000);
 const REQUEST_TIMEOUT_MS = 20000; // the server's worst case: location lookup then forecast, 8 s each

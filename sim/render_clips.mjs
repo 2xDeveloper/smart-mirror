@@ -6,14 +6,16 @@
 //   node sim/render_clips.mjs --stills 0,90,300 --only arms   single frames to sim/debug/stills, no clip written
 //   node sim/render_clips.mjs --seconds 2             short smoke test, overrides each clip's length
 //   node sim/render_clips.mjs --outdir sim/debug/samples --only arms  somewhere else than sim/clips
+//   node sim/render_clips.mjs --outdir demo/clips --only show_outfit   the clip of the live demo
 //
 // Deterministic: everything derives from the frame index, there is no wall clock in the page.
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
+import zlib from 'node:zlib';
 import { fileURLToPath } from 'node:url';
 import { openBrowser } from '../tools/browser.mjs';
-import { CLIPS } from './clip_list.mjs';
+import { CLIPS, DEMO_CLIP } from './clip_list.mjs';
 
 const simDir = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(simDir, '..');
@@ -50,7 +52,7 @@ let writer = null;
 function openWriter(spec, frames) {
   const dir = path.join(clipsDir, spec.name);
   fs.mkdirSync(dir, { recursive: true });
-  for (const f of ['frames.mjpeg', 'frames.idx', 'labels.bin', 'truth.json', 'meta.json', 'preview.jpg']) {
+  for (const f of ['frames.mjpeg', 'frames.idx', 'labels.bin', 'labels.bin.gz', 'room.jpg', 'truth.json', 'meta.json', 'preview.jpg']) {
     fs.rmSync(path.join(dir, f), { force: true });
   }
   writer = {
@@ -86,7 +88,16 @@ function closeWriter(meta) {
   fs.readSync(fdm, buf, 0, b - a, a);
   fs.closeSync(fdm);
   fs.writeFileSync(path.join(w.dir, 'preview.jpg'), buf);
+  if (w.spec.person === false) packStill(w.dir);
   writer = null;
+}
+
+// Without the person every frame shows the same empty room, so one picture is enough. The labels shrink to about 1% of their size.
+function packStill(dir) {
+  const at = (file) => path.join(dir, file);
+  fs.writeFileSync(at('labels.bin.gz'), zlib.gzipSync(fs.readFileSync(at('labels.bin')), { level: 9 }));
+  fs.renameSync(at('preview.jpg'), at('room.jpg'));
+  for (const file of ['frames.mjpeg', 'frames.idx', 'labels.bin']) fs.rmSync(at(file));
 }
 
 function parseBody(body) {
@@ -153,7 +164,7 @@ try {
   await page.waitForFunction('window.sim && window.sim.ready', { timeout: 120000 });
   flushConsole();
   console.log('GPU:', await page.evaluate(() => window.sim.gl()));
-  const specs = only ? CLIPS.filter((c) => only.includes(c.name)) : CLIPS;
+  const specs = only ? [...CLIPS, DEMO_CLIP].filter((c) => only.includes(c.name)) : CLIPS;
   if (only && specs.length !== only.length) throw new Error('unknown clip in --only');
   let totalFrames = 0;
   for (const c of specs) {
@@ -186,7 +197,7 @@ try {
       name: c.name, fps: 30, frames, w: 1280, h: 720, labelW: 320, labelH: 180,
       character: c.character, bodyShape: c.bodyShape, motion: c.motion,
       camera: await page.evaluate(() => { const k = window.sim.camera; return { height: k.height, pitchDeg: k.pitchDeg, vfovDeg: k.vfovDeg }; }),
-      offsets: 'frames.idx',
+      ...(c.person === false ? { still: 'room.jpg' } : { offsets: 'frames.idx' }),
       sim: { outfit: c.outfit || null, clipSource: c.clipSource || c.character, shutterFrames: 0.55, subframes: 4, jpegQuality: 0.85, notes: 'Computer-made person. The character models are for local testing only.' },
     };
     closeWriter(meta);

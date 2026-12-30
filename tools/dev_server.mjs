@@ -1,5 +1,6 @@
 // Static dev server: the browser code runs on any computer, without a Pi or a camera. No dependencies.
-// Serves web/ at /, sim/clips at /clips (simulator clips) and recordings at /recordings (recorded streams, *.smb).
+// Serves web/ at /, the live demo at /demo, demo/clips and sim/clips at /clips (simulator clips) and recordings at /recordings
+// (recorded streams, *.smb).
 // Usage: node tools/dev_server.mjs [port]   (default 8090, binds 127.0.0.1 only)
 import http from 'node:http';
 import fs from 'node:fs';
@@ -8,6 +9,7 @@ import { fileURLToPath } from 'node:url';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const port = Number(process.argv[2] || 8090);
+const CLIP_DIRS = [path.join(root, 'demo', 'clips'), path.join(root, 'sim', 'clips')];
 const MIME = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8',
   '.css': 'text/css; charset=utf-8', '.json': 'application/json; charset=utf-8', '.png': 'image/png', '.jpg': 'image/jpeg',
@@ -19,7 +21,10 @@ const MIME = {
 function resolve(urlPath) {
   const p = decodeURIComponent(urlPath.split('?')[0]);
   let base = path.join(root, 'web'), rel = p;
-  if (p.startsWith('/clips/')) { base = path.join(root, 'sim', 'clips'); rel = p.slice('/clips/'.length); }
+  if (p.startsWith('/clips/')) {
+    rel = p.slice('/clips/'.length);
+    base = CLIP_DIRS.find(dir => fs.existsSync(path.join(dir, rel.split('/')[0]))) ?? CLIP_DIRS[0];
+  } else if (p.startsWith('/demo/')) { base = path.join(root, 'demo'); rel = p.slice('/demo/'.length); }
   else if (p.startsWith('/recordings/')) { base = path.join(root, 'recordings'); rel = p.slice('/recordings/'.length); }
   const full = path.resolve(base, '.' + path.sep + rel);
   if (full !== base && !full.startsWith(base + path.sep)) return null; // no path traversal
@@ -33,8 +38,7 @@ http.createServer((req, res) => {
     return res.end(JSON.stringify({ ok: false, reason: 'dev-server' }));
   }
   if (req.url.startsWith('/api/status')) {
-    let clips = [];
-    try { clips = fs.readdirSync(path.join(root, 'sim', 'clips')); } catch {}
+    const clips = CLIP_DIRS.flatMap(dir => fs.existsSync(dir) ? fs.readdirSync(dir) : []);
     res.writeHead(200, { ...headers, 'Content-Type': 'application/json' });
     return res.end(JSON.stringify({ dev: true, clips, sources: clips.map(c => 'clip:' + c), model: null, camera: { open: false } }));
   }

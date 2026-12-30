@@ -2,7 +2,7 @@
 //
 // Try-on is loaded on demand and is a separate module with this contract:
 //
-//   /js/tryon/tryon.js
+//   js/tryon/tryon.js
 //     export async function start(containerEl, { onExit, params })
 //       containerEl  an empty full-screen element the module owns until stop()
 //       onExit()     the module calls this when the user asks to leave; the shell then calls stop()
@@ -14,7 +14,7 @@
 
 import { createMirror } from './mirror/mirror.js';
 
-const TRYON_MODULE = '/js/tryon/tryon.js';
+const TRYON_MODULE = './tryon/tryon.js';
 const MODE_FADE_MS = 320; // --duration-mode in tokens.css
 const SPINNER_DELAY_MS = 350;
 const BACK_OFFER_DELAY_MS = 6000; // a touch user with no keyboard needs a way out if starting ever hangs

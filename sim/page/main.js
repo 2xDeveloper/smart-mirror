@@ -255,9 +255,14 @@ function updateContactShadows() {
   shadows.body.position.x = h.x; shadows.body.position.z = h.z;
 }
 
+function showPerson(on) {
+  for (const o of [...cur.rig.meshes, shadows.footL, shadows.footR, shadows.body]) o.visible = on;
+}
+
 function renderBeauty(f) {
   const anim = cur.anim;
   const look = cur.look;
+  showPerson(cur.spec.person !== false);
   renderer.shadowMap.autoUpdate = true;
   renderer.setRenderTarget(accumRT);
   renderer.setClearColor(0x000000, 0);
@@ -291,6 +296,7 @@ function renderId(f) {
   camera.layers.set(1);
   const saved = rig.meshes.map((m) => m.material);
   for (const m of rig.meshes) m.material = idMat;
+  showPerson(true);
   renderer.setRenderTarget(idRT);
   renderer.setClearColor(0x000000, 0);
   renderer.clear(true, true, true);

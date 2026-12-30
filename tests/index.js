@@ -2,3 +2,4 @@
 // loaded as a module (this file) instead of being searched. New JS test files have to be added here as well.
 import './mirror_data.test.mjs';
 import './tryon_engine.test.mjs';
+import './demo_clip.test.mjs';

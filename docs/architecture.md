@@ -96,6 +96,10 @@ can play it back with no server and no camera, at `/tryon-dev.html?source=rec:<n
 | `labels.bin` | one byte per pixel at 320x180 for each frame: 0 background, 1 head, 2 torso, 3 upper arm, 4 forearm, 5 hand, 6 thigh, 7 shin, 8 foot |
 | `preview.jpg` | one frame |
 
+The clip of the live demo, [`demo/clips/show_outfit`](../demo/clips/show_outfit), leaves the person out of the picture. Then every
+frame is the same empty room: `still` in `meta.json` names the one picture that replaces `frames.mjpeg` and `frames.idx`, and the
+labels are packed as `labels.bin.gz`. With no person there is also no real arm or hand, so nothing cuts into the clothes.
+
 ## Weather and time
 
 `GET /api/weather` always answers with status 200. When there is no location or no network the answer is

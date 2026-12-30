@@ -1,6 +1,6 @@
 // Rotating fun fact with a subtle crossfade. Goes through every fact in a shuffled order before any repeats.
 
-const FACTS_URL = '/data/fun-facts.json';
+const FACTS_URL = 'data/fun-facts.json';
 
 function shuffled(list) {
   const out = list.slice();

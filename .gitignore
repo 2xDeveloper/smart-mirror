@@ -11,6 +11,7 @@ sim/debug/
 sim/eval/
 
 # Output of the tools
+site/
 hardware/mount/out/
 tools/garment_capture/debug/
 
