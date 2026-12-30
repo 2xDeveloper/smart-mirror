@@ -1,0 +1,85 @@
+/* Design tokens shared by the mirror home and the try-on UI. No component styles here.
+   Everything scales from one unit so the same design holds from 1024x768 to a 4K portrait panel. */
+
+/* Inter, OFL 1.1. Licence: /assets/fonts/Inter-OFL-LICENSE.txt. The opsz axis gives the tighter Display cut
+   automatically at large sizes. latin-ext only downloads if a city name actually needs it. */
+@font-face {
+  font-family: "Inter";
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: block;
+  src: url("../assets/fonts/inter-latin-ext-opsz-normal.woff2") format("woff2");
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF,
+    U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: "Inter";
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: block;
+  src: url("../assets/fonts/inter-latin-opsz-normal.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F,
+    U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+:root {
+  color-scheme: dark;
+
+  /* The one scaling unit: 1% of the short side of the screen. A given physical panel gets the same type size in
+     landscape and in portrait. Size everything as calc(var(--u) * n). */
+  --u: 1vmin;
+
+  /* Colour. Behind two-way glass black is the mirror and everything lit loses most of its brightness,
+     so even "quiet" text stays well above the dim greys a normal dark UI would use. */
+  --color-mirror: #000;
+  --color-text: #fff;
+  --color-text-secondary: rgba(255, 255, 255, 0.74);
+  --color-text-tertiary: rgba(255, 255, 255, 0.52);
+  --color-hairline: rgba(255, 255, 255, 0.16);
+
+  /* Surfaces, for panels drawn over the camera image in try-on. Never used on the mirror home. */
+  --color-surface: rgba(16, 16, 20, 0.72);
+  --color-surface-raised: rgba(36, 36, 44, 0.78);
+  --color-surface-line: rgba(255, 255, 255, 0.1);
+
+  /* Controls carry the only colour in the product. */
+  --color-accent: #4da3ff;
+  --color-on-accent: #06121f;
+  --color-focus: #fff;
+
+  /* Type. */
+  --font-sans: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --type-display: calc(var(--u) * 20);  /* the clock */
+  --type-title: calc(var(--u) * 12);    /* current temperature */
+  --type-lead: calc(var(--u) * 3);      /* date */
+  --type-body: max(14px, calc(var(--u) * 2.4));
+  --type-small: max(13px, calc(var(--u) * 2.1));
+  --type-caption: max(11px, calc(var(--u) * 1.55)); /* tracked uppercase labels */
+  --weight-thin: 100;
+  --weight-light: 200;
+  --weight-regular: 400;
+  --weight-medium: 500;
+  --tracking-caption: 0.14em;
+
+  /* Shape. */
+  --radius-sm: calc(var(--u) * 0.8);
+  --radius-md: calc(var(--u) * 1.4);
+  --radius-lg: calc(var(--u) * 2.2);
+  --radius-pill: 999px;
+
+  /* Spacing. */
+  --space-1: calc(var(--u) * 0.6);
+  --space-2: calc(var(--u) * 1.2);
+  --space-3: calc(var(--u) * 2);
+  --space-4: calc(var(--u) * 3.2);
+  --space-5: calc(var(--u) * 5);
+  --safe-margin: calc(var(--u) * 6); /* nothing important closer to the edge than this: the frame covers it */
+
+  /* Controls. */
+  --control-height: max(44px, calc(var(--u) * 5.8));
+
+  /* Motion. */
+  --ease-standard: cubic-bezier(0.2, 0, 0, 1);
+  --duration-fast: 160ms;
+  --duration-mode: 320ms; /* mirror <-> try-on. app.js holds the same value. */
+}

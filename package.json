@@ -1,0 +1,16 @@
+{
+  "name": "smart-mirror",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Development tools and tests for the smart mirror. The mirror's own web page has no dependencies.",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "dev": "node tools/dev_server.mjs",
+    "test": "node --test tests/"
+  },
+  "devDependencies": {
+    "puppeteer-core": "^25.16.0",
+    "three": "^0.187.0"
+  }
+}

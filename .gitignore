@@ -1,0 +1,23 @@
+# Dependencies
+node_modules/
+.venv/
+__pycache__/
+*.pyc
+
+# Test clips and downloads
+sim/assets/
+sim/clips/
+sim/debug/
+sim/eval/
+
+# Output of the tools
+hardware/mount/out/
+tools/garment_capture/debug/
+
+# Recorded streams can show people
+recordings/
+*.smb
+
+# Private to one mirror
+config.local.json
+server/location-cache.json

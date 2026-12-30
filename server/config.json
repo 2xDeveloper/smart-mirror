@@ -1,0 +1,31 @@
+{
+  "host": "127.0.0.1",
+  "port": 8080,
+  "camera": {
+    "device": "/dev/video0",
+    "width": 1280,
+    "height": 720,
+    "fps": 30,
+    "rotate": 0,
+    "power_line_frequency": 2
+  },
+  "model": "full",
+  "engine": "litert",
+  "threads": 2,
+  "lookahead": 1,
+  "holdTimeoutMs": 150,
+  "timezone": null,
+  "devTools": true,
+  "paths": {
+    "clips": "~/smartmirror/clips",
+    "models": "~/smartmirror/models"
+  },
+  "weather": {
+    "lat": null,
+    "lon": null,
+    "label": null,
+    "units": "fahrenheit",
+    "autoLocate": true,
+    "timezone": null
+  }
+}

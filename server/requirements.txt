@@ -1,0 +1,6 @@
+aiohttp>=3.14
+numpy>=2.4
+opencv-python-headless>=4.13
+ai-edge-litert>=2.3
+# Optional: the slower tracker the server falls back to when ai-edge-litert is missing.
+# mediapipe>=0.10

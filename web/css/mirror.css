@@ -1,0 +1,328 @@
+/* Mirror home and the app shell around try-on.
+   Idle cost matters more than anything here: no permanent animations, no blur filters, no glows.
+   The only motion is a fact crossfade every so often and a 1 px position step for burn-in. */
+
+*, *::before, *::after { box-sizing: border-box; }
+
+html, body {
+  height: 100%;
+  margin: 0;
+  background: var(--color-mirror);
+  color: var(--color-text);
+  overflow: hidden;
+  font-family: var(--font-sans);
+  font-size: var(--type-body);
+  font-optical-sizing: auto;
+  text-rendering: geometricPrecision;
+  -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+/* A kiosk pointer resting on the glass looks like a bug. app.js shows it only while the mouse moves. */
+html[data-cursor="hidden"], html[data-cursor="hidden"] * { cursor: none !important; }
+
+p, h1, ol { margin: 0; padding: 0; font: inherit; }
+ol { list-style: none; }
+
+.icon {
+  display: block;
+  width: 100%;
+  height: 100%;
+  stroke-width: var(--icon-stroke, max(1.2px, calc(var(--u) * 0.15)));
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  overflow: visible;
+}
+.icon * { vector-effect: non-scaling-stroke; }
+.icon .solid { fill: currentColor; stroke: none; }
+.icon .knockout { fill: var(--color-mirror); } /* hides the sun behind a cloud without clip paths */
+
+/* ---------- Layout ----------
+   One flat grid, so that both columns really share lines: date with place, clock top with temperature top,
+   clock baseline with the condition, greeting with high/low. text-box trims each line to cap height and baseline,
+   so the gaps below are the true optical distances between the letters. */
+
+.mirror {
+  position: fixed;
+  inset: 0;
+  background: var(--color-mirror);
+  transition: visibility 0s linear;
+}
+html[data-mode="tryon"] .mirror { visibility: hidden; transition-delay: var(--duration-mode); }
+
+.stage {
+  --weather-width: calc(var(--u) * 32);
+  --line-gap: calc(var(--u) * 3.6);
+  position: absolute;
+  inset: var(--safe-margin);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) var(--weather-width);
+  grid-template-rows: auto auto auto auto minmax(0, 1fr) auto;
+  /* One long-lived layer. Burn-in steps and crossfades then touch the compositor, not the painter. */
+  will-change: transform;
+  opacity: 0;
+  transition: opacity 900ms ease;
+}
+html[data-ready] .stage { opacity: 1; }
+
+.date, .clock, .greeting, .wx__place, .wx__temp, .wx__text, .wx__range, .wx__empty {
+  text-box: trim-both cap alphabetic;
+}
+
+.date      { grid-area: 1 / 1; }
+.clock     { grid-area: 2 / 1; }
+.greeting  { grid-area: 3 / 1; }
+.wx__place { grid-area: 1 / 2; }
+.wx__empty { grid-area: 1 / 2; }
+.wx__now   { grid-area: 2 / 2; }
+.wx__text  { grid-area: 2 / 2; }
+.wx__range { grid-area: 3 / 2; }
+.wx__days  { grid-area: 4 / 2; }
+.foot      { grid-area: 6 / 1 / 7 / 3; }
+
+.clock, .wx__now { margin-top: var(--line-gap); }
+.greeting, .wx__range { margin-top: var(--line-gap); }
+
+.date, .greeting, .wx__place, .wx__text, .wx__range {
+  font-size: var(--type-lead);
+  line-height: 1.2;
+}
+.greeting, .wx__text, .wx__range {
+  font-weight: 300;
+  color: var(--color-text-secondary);
+}
+
+/* ---------- Time ---------- */
+
+.clock {
+  margin-left: -0.035em; /* the Display figures have wide left bearings: pull them onto the text edge */
+  font-size: var(--type-display);
+  font-weight: var(--weight-thin);
+  letter-spacing: -0.03em;
+  white-space: nowrap;
+}
+
+.clock__suffix {
+  margin-left: 0.3em;
+  font-size: 0.13em;
+  font-weight: 300;
+  letter-spacing: 0.02em;
+  color: var(--color-text-secondary);
+}
+.clock__suffix:empty { display: none; }
+
+/* ---------- Weather. The wrapper is display: contents, its parts sit directly on the grid. ---------- */
+
+.wx { display: contents; }
+.wx > * { opacity: 1; transition: opacity 700ms ease; }
+@starting-style { .wx > * { opacity: 0; } } /* fades in when the first answer arrives; refreshes just change the text */
+.wx[data-state="loading"] > *,
+.wx[data-state="ready"] > .wx__empty,
+.wx[data-state="empty"] > *:not(.wx__empty) { display: none; }
+
+.wx__place {
+  /* The padding keeps descenders and commas inside the clip: the trimmed box ends exactly at the baseline. */
+  padding-bottom: 0.3em;
+  margin-bottom: -0.3em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.wx__place.is-long { align-self: end; font-size: var(--type-body); }
+
+.wx__empty {
+  align-self: end;
+  font-size: var(--type-body);
+  text-align: right;
+  color: var(--color-text-tertiary);
+}
+
+.wx__now {
+  align-self: start;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+}
+
+.wx__temp {
+  margin-left: -0.035em;
+  font-size: var(--type-title);
+  font-weight: 150;
+  letter-spacing: -0.03em;
+  white-space: nowrap;
+}
+
+.wx__icon {
+  /* Centred on the height of the digits. The drawings leave margin inside their 24 unit box, hence the negative offsets. */
+  --icon-size: calc(var(--u) * 11.5);
+  --icon-stroke: max(1.3px, calc(var(--u) * 0.19));
+  flex: none;
+  width: var(--icon-size);
+  height: var(--icon-size);
+  margin-top: calc(var(--type-title) * 0.3635 - var(--icon-size) / 2);
+  margin-right: calc(var(--icon-size) * -0.06);
+}
+
+.wx__text {
+  align-self: end;
+  white-space: nowrap;
+}
+
+.wx__range { white-space: nowrap; }
+.wx__range span + span { margin-left: 0.9em; }
+
+.wx__days {
+  margin-top: var(--line-gap);
+  padding-top: calc(var(--u) * 1.2);
+  border-top: 1px solid var(--color-hairline);
+  font-size: var(--type-body);
+  font-variant-numeric: tabular-nums;
+}
+
+.wx__day {
+  --icon-stroke: max(1.1px, calc(var(--u) * 0.14));
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) calc(var(--u) * 3.8) 3.1em 3.1em;
+  align-items: center;
+  height: calc(var(--u) * 4.9);
+}
+.wx__day-name { color: var(--color-text-secondary); }
+.wx__day-icon { width: calc(var(--u) * 3.8); height: calc(var(--u) * 3.8); color: var(--color-text-secondary); }
+.wx__day-high { text-align: right; }
+.wx__day-low { text-align: right; color: var(--color-text-tertiary); }
+
+/* ---------- Footer: fact on the left, the one control on the right. ---------- */
+
+.foot {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--space-5);
+}
+
+.fact {
+  display: grid;
+  flex: 0 1 calc(var(--u) * 74);
+  min-width: 0;
+}
+
+.fact__slide {
+  grid-area: 1 / 1;
+  align-self: end;
+  opacity: 0;
+  transition: opacity 800ms ease;
+}
+/* Outgoing fades first, incoming follows: a true crossfade of two sentences is unreadable mush halfway through. */
+.fact__slide.is-on { opacity: 1; transition: opacity 1000ms ease 550ms; }
+
+.fact__cat {
+  display: block;
+  margin-bottom: calc(var(--u) * 1.1);
+  font-size: var(--type-caption);
+  font-weight: var(--weight-medium);
+  letter-spacing: var(--tracking-caption);
+  line-height: 1.2;
+  text-transform: uppercase;
+  color: var(--color-text-tertiary);
+}
+
+.fact__text {
+  display: block;
+  font-size: var(--type-body);
+  line-height: 1.36;
+  color: var(--color-text-secondary);
+  text-wrap: balance;
+  text-box: trim-end cap alphabetic; /* the last baseline sits on the safe margin, level with the bottom of the control */
+}
+
+/* ---------- Controls ---------- */
+
+.control {
+  appearance: none;
+  position: relative;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  height: var(--control-height);
+  padding: 0 calc(var(--u) * 3.4);
+  border: 0;
+  border-radius: var(--radius-pill);
+  font: var(--weight-medium) var(--type-body) / 1 var(--font-sans);
+  letter-spacing: 0.002em;
+  color: var(--color-text);
+  cursor: pointer;
+  overflow: hidden;
+  touch-action: manipulation;
+}
+.control[hidden] { display: none; }
+.control::after { /* press and hover wash */
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: #fff;
+  opacity: 0;
+  transition: opacity var(--duration-fast) ease;
+  pointer-events: none;
+}
+.control:active::after { opacity: 0.14; }
+@media (hover: hover) { .control:hover::after { opacity: 0.08; } }
+.control:focus { outline: none; }
+.control:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 3px; overflow: visible; }
+
+.control--primary { background: var(--color-accent); color: var(--color-on-accent); }
+.control--quiet { background: var(--color-surface-raised); }
+
+.try-on { gap: calc(var(--u) * 1.3); padding-left: calc(var(--u) * 2.8); }
+.try-on__icon { --icon-stroke: max(1.4px, calc(var(--u) * 0.2)); width: calc(var(--u) * 3.2); height: calc(var(--u) * 3.2); }
+
+/* ---------- Try-on layer: the shell owns only this frame and its status messages. ---------- */
+
+.tryon {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  background: var(--color-mirror);
+  opacity: 0;
+  transition: opacity var(--duration-mode) ease;
+}
+.tryon[hidden] { display: none; }
+html[data-mode="tryon"] .tryon { opacity: 1; }
+
+.tryon__root { position: absolute; inset: 0; }
+
+.tryon__status {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: var(--safe-margin);
+  text-align: center;
+}
+.tryon__status[hidden] { display: none; }
+
+.tryon__spinner {
+  width: calc(var(--u) * 5);
+  height: calc(var(--u) * 5);
+  stroke-width: max(1.5px, calc(var(--u) * 0.2));
+  color: var(--color-text-secondary);
+  overflow: visible;
+  animation: spin 1100ms linear infinite; /* only exists while try-on loads; display: none stops it */
+}
+.tryon__spinner[hidden] { display: none; }
+.tryon__spinner circle { vector-effect: non-scaling-stroke; }
+@keyframes spin { to { transform: rotate(360deg); } }
+
+.tryon__title { font-size: var(--type-lead); font-weight: 300; }
+.tryon__title:empty { display: none; }
+.tryon__detail { margin-top: var(--space-2); font-size: var(--type-small); color: var(--color-text-tertiary); }
+.tryon__detail:empty { display: none; }
+#tryon-back { margin-top: var(--space-4); }
+
+@media (prefers-reduced-motion: reduce) {
+  .stage, .wx > *, .fact__slide, .fact__slide.is-on, .tryon { transition-duration: 1ms; transition-delay: 0s; }
+}

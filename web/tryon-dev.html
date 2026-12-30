@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Try-on dev page</title>
+<link rel="icon" href="data:,"><!-- no favicon request, so console checks see no stray 404 -->
+<!-- Test page, not part of the product: the try-on engine on its own, on a simulator clip or one fixed frame of it. -->
+<link rel="stylesheet" href="/css/tokens.css"><!-- variables and fonts; the side panel takes its size from them -->
+<style>
+  html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
+  #root { position: fixed; inset: 0; }
+  #message { position: fixed; inset: auto 0 45%; text-align: center; color: #ddd; font: 18px/1.5 Inter, sans-serif; white-space: pre-line; }
+</style>
+</head>
+<body>
+<div id="root"></div>
+<div id="message"></div>
+<script type="module">
+  // ?clip=walk_across&pose=truth&top=white_tee&bottom=indigo_jeans&fit=regular&frame=100
+  import { start } from './js/tryon/tryon.js';
+  const q = new URLSearchParams(location.search);
+  const clip = q.get('clip');
+  if (clip) q.set('source', 'clip:' + clip);
+  if (clip && !q.get('pose')) q.set('pose', 'truth');
+  const root = document.getElementById('root');
+  window.__ready = false;
+  try {
+    await start(root, { params: q, onExit: () => console.log('exit requested') });
+    const f = q.get('frame');
+    if (f != null) await window.__tryon.goto(Number(f));
+    window.__ready = true;
+  } catch (e) {
+    console.error('tryon start failed', e);
+    window.__startError = String(e);
+    document.getElementById('message').textContent = clip
+      ? `The clip "${clip}" could not be loaded.\nRender it with: node sim/render_clips.mjs --only ${clip}`
+      : String(e);
+  }
+</script>
+</body>
+</html>

@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="en" data-mode="tryon">
+<head>
+  <meta charset="utf-8">
+  <title>Try-on UI test</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="icon" href="data:,">
+  <!-- Test page, not part of the product. Runs web/js/tryon/ui.js on a mocked controller; tools/tryon_ui_test.mjs drives it
+       through window.__test.
+         ?catalog=real  the engine's catalog.js instead of the mock one
+         ?shoes=1       adds shoes
+         ?many=1        more tops than fit, so the list overflows
+         ?filters=1     offers camera filters
+         ?framing=1     the mock reports where the person stands (getFraming)
+         ?live=1        looks like the live stream: a record command is captured, nothing is sent
+         ?keep=1        keeps the remembered outfit, which is otherwise cleared on load -->
+  <link rel="stylesheet" href="/css/tokens.css">
+  <link rel="stylesheet" href="/css/mirror.css">
+  <style>
+    #stage { position: fixed; inset: 0; background: #2b2f36; }
+  </style>
+</head>
+<body>
+  <div id="stage"></div>
+  <script type="module">
+    import { TryOnUI } from '/js/tryon/ui.js';
+
+    const q = new URLSearchParams(location.search);
+
+    const CATALOG = [
+      { id: 'white_tee', name: 'White tee', category: 'top', swatch: '#f1efe9', pattern: 'solid', material: 'cotton', available: true },
+      { id: 'black_tee', name: 'Black tee', category: 'top', swatch: '#17171b', pattern: 'solid', material: 'cotton', available: true },
+      { id: 'grey_tee', name: 'Grey tee', category: 'top', swatch: '#8f9196', pattern: 'solid', material: 'cotton', available: true },
+      { id: 'breton_tee', name: 'Breton tee', category: 'top', swatch: '#f3eee2', swatch2: '#1d2b52', pattern: 'stripe', material: 'cotton', available: true },
+      { id: 'graphic_tee', name: 'Graphic tee', category: 'top', swatch: '#23232a', swatch2: '#e7ad48', pattern: 'print', material: 'cotton', available: true },
+      { id: 'indigo_jeans', name: 'Indigo jeans', category: 'bottom', swatch: '#2a4470', swatch2: '#c4883f', pattern: 'denim', material: 'denim', available: true },
+      { id: 'black_jeans', name: 'Black jeans', category: 'bottom', swatch: '#1c1c21', swatch2: '#5b5b63', pattern: 'denim', material: 'denim', available: true },
+      { id: 'khaki_chinos', name: 'Khaki chinos', category: 'bottom', swatch: '#b5a07a', pattern: 'twill', material: 'twill', available: true },
+    ];
+    const SHOES = [
+      { id: 'white_sneakers', name: 'White minimal sneakers', category: 'shoes', swatch: '#efeee9', swatch2: '#d8d6cd', pattern: 'solid', material: 'leather', available: true },
+      { id: 'black_runners', name: 'Black and white runners', category: 'shoes', swatch: '#1b1b20', swatch2: '#f2f2ee', pattern: 'solid', material: 'mesh', available: true },
+      { id: 'tan_boots', name: 'Tan leather boots', category: 'shoes', swatch: '#a97a4a', swatch2: '#3a2a1d', pattern: 'solid', material: 'leather', available: true },
+    ];
+    const MANY = [
+      { id: 'forest_long_sleeve', name: 'Forest green long sleeve', category: 'top', swatch: '#2f4a38', pattern: 'solid', available: true },
+      { id: 'oxford_shirt', name: 'Blue oxford button-up', category: 'top', swatch: '#a9c0dc', pattern: 'solid', available: true },
+      { id: 'charcoal_hoodie', name: 'Charcoal hoodie', category: 'top', swatch: '#3a3b40', pattern: 'solid', available: true },
+      { id: 'cream_hoodie', name: 'Cream hoodie', category: 'top', swatch: '#e9e1cf', pattern: 'solid', available: true },
+      { id: 'burgundy_hoodie', name: 'Burgundy zip hoodie', category: 'top', swatch: '#5c1f2b', pattern: 'solid', available: true },
+    ];
+    const FILTERS = ['natural', 'warm', 'cool', 'film', 'mono'];
+    // More sources than fit without scrolling, like a mirror that has every simulator clip.
+    const SOURCES = ['camera', ...['arms', 'evening_walk', 'heavy_arms', 'heavy_walk', 'idle_front', 'short_walk', 'slim_walk',
+      'squat_bend', 'tall_walk', 'turn_around', 'walk_across', 'walk_stop', 'walk_toward'].map(name => `clip:${name}`)];
+
+    if (!q.has('keep')) {
+      try { localStorage.removeItem('smartMirror.tryon.last.v1'); } catch {}
+    }
+    let catalog = CATALOG;
+    if (q.get('catalog') === 'real') catalog = (await import('/js/tryon/catalog.js')).catalog;
+    if (q.has('shoes')) catalog = [...catalog, ...SHOES];
+    if (q.has('many')) catalog = [...catalog, ...MANY];
+
+    const state = {
+      outfit: { top: 'white_tee', bottom: 'indigo_jeans', shoes: null, fit: 'regular' },
+      source: 'clip:walk_across',
+      hands: { left: null, right: null },
+      stats: {
+        renderFps: 30.0, frameMs: 21.4, capFps: 29.8, trackFps: 23.5, trackMs: 42.1, holdMs: 61, verts: 12840, drawCalls: 9,
+        source: 'clip:walk_across', personVisible: true, renderScale: 1,
+      },
+      calls: [],
+      filter: 'natural',
+      live: q.has('live'),
+      sent: [],
+      // Mock framing: a person standing still, facing the mirror, whole body in view, in the left half of the screen.
+      framing: { person: true, shoulders: true, hips: true, knees: true, ankles: true, head: true, speed: 0, facing: 0, x: 0.4, shoulderY: 0.3, hipY: 0.55, halfW: 0.06 },
+      statsReads: 0,
+      handReads: 0,
+      exits: 0,
+    };
+
+    const controller = {
+      catalog,
+      getOutfit: () => ({ ...state.outfit }),
+      setOutfit(change) { state.calls.push(change); Object.assign(state.outfit, change); },
+      getStats() { state.statsReads++; return { ...state.stats, source: state.source }; },
+      getSource: () => state.source,
+      setSource(source) { state.calls.push({ source }); state.source = source; },
+      listSources: async () => SOURCES,
+      getHands() { state.handReads++; return state.hands; },
+      exit() { state.exits++; },
+    };
+    if (q.has('framing')) controller.getFraming = () => state.framing;
+    if (q.has('filters')) {
+      controller.filters = FILTERS;
+      controller.getFilter = () => state.filter;
+      controller.setFilter = f => { state.calls.push({ filter: f }); state.filter = f; };
+    }
+    controller.isLive = () => state.live;
+    controller.sendCommand = msg => { if (!state.live) return false; state.sent.push(msg); return true; };
+
+    const container = document.getElementById('stage');
+    let ui = new TryOnUI(container, controller);
+    const bornAt = performance.now();
+    let frames = 0;
+    let last = performance.now();
+    let updateTotal = 0;
+
+    function frame(now) {
+      const dt = now - last;
+      last = now;
+      const t0 = performance.now();
+      ui?.update(dt);
+      updateTotal += performance.now() - t0;
+      frames++;
+      requestAnimationFrame(frame);
+    }
+    requestAnimationFrame(frame);
+
+    window.__test = {
+      state,
+      controller,
+      sources: SOURCES,
+      bornAt,
+      get ui() { return ui; },
+      destroy() { ui?.destroy(); ui = null; },
+      recreate() { ui?.destroy(); ui = new TryOnUI(container, controller); },
+      timing() { return { frames, updateTotal }; },
+      ready: true,
+    };
+  </script>
+</body>
+</html>

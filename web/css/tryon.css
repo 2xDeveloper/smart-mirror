@@ -1,0 +1,556 @@
+/* Try-on UI, on top of live video on a Pi GPU. So: no backdrop-filter, no big shadows, no permanent animation.
+   The panel is one long-lived layer that only ever moves by transform, and its contents are static between input. */
+
+.tu, .tu *, .tu *::before, .tu *::after { box-sizing: border-box; }
+
+.tu {
+  --tu-inset: calc(var(--u) * 3.4);
+  --tu-width: max(190px, calc(var(--u) * 26));
+  --tu-pad: calc(var(--u) * 1.2);
+  --tu-gap: calc(var(--u) * 0.8);
+  --tu-section: calc(var(--u) * 1.5);
+  --tu-text: max(12.5px, calc(var(--u) * 1.72));
+  --tu-label: max(12px, calc(var(--u) * 1.6));
+  --tu-panel-bg: rgba(16, 16, 20, 0.8);
+  --tu-control: max(36px, calc(var(--u) * 5));
+  --tu-line: max(1px, calc(var(--u) * 0.13));
+  --tu-ring: max(2px, calc(var(--u) * 0.28));
+  --tu-solid: #17171c; /* the panel seen through itself: what sits inside an accent ring */
+
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  overflow: hidden;
+  pointer-events: none;
+  contain: strict;
+  font-family: var(--font-sans);
+  font-size: var(--tu-text);
+  line-height: 1.2;
+  color: var(--color-text);
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+:where(.tu p, .tu dl, .tu dt, .tu dd) { margin: 0; padding: 0; }
+
+:where(.tu button) {
+  appearance: none;
+  position: relative;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+:where(.tu button):focus { outline: none; }
+:where(.tu button):focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+:where(.tu button)[hidden] { display: none; }
+
+.tu-icon {
+  display: block;
+  width: 100%;
+  height: 100%;
+  stroke-width: max(1.4px, calc(var(--u) * 0.2));
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  overflow: visible;
+}
+.tu-icon * { vector-effect: non-scaling-stroke; }
+
+/* ---------- Panel ---------- */
+
+.tu-panel {
+  position: absolute;
+  top: var(--tu-inset);
+  bottom: var(--tu-inset);
+  right: var(--tu-inset);
+  margin-block: auto;
+  width: var(--tu-width);
+  height: fit-content;
+  max-height: calc(100% - var(--tu-inset) * 2);
+  display: flex;
+  flex-direction: column;
+  padding: var(--tu-pad);
+  background: var(--tu-panel-bg);
+  border: var(--tu-line) solid var(--color-surface-line);
+  border-radius: var(--radius-lg);
+  pointer-events: auto;
+  will-change: transform;
+  transition: transform var(--duration-mode) var(--ease-standard);
+}
+.tu[data-panel="idle"] .tu-panel,
+.tu[data-panel="off"] .tu-panel {
+  transform: translateX(calc(100% + var(--tu-inset) + 4px));
+  visibility: hidden;
+  transition: transform var(--duration-mode) var(--ease-standard), visibility 0s linear var(--duration-mode);
+}
+
+/* ---------- Category tabs ---------- */
+
+.tu-tabs {
+  flex: none;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: calc(var(--u) * 0.25);
+  height: var(--tu-control);
+  padding: calc(var(--u) * 0.3);
+  background: var(--color-surface-raised);
+  border-radius: var(--radius-pill);
+}
+
+.tu-tab {
+  border-radius: var(--radius-pill);
+  font-size: var(--tu-label);
+  font-weight: var(--weight-medium);
+  color: var(--color-text-secondary);
+}
+.tu-tab[aria-selected="true"] {
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+}
+.tu-tab.is-hand:not([aria-selected="true"]) { background: rgba(255, 255, 255, 0.14); }
+@media (hover: hover) { .tu-tab:hover:not([aria-selected="true"]) { color: var(--color-text); } }
+
+/* ---------- Item cards. All lists share one grid cell, so the panel never changes height between categories. ---------- */
+
+.tu-lists {
+  position: relative;
+  flex: 0 1 auto;
+  min-height: 0;
+  margin-top: var(--tu-section);
+  display: grid;
+  grid-template-rows: minmax(0, 1fr);
+}
+
+.tu-list {
+  grid-area: 1 / 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--tu-gap);
+  align-content: start;
+  overflow-y: auto;
+  scrollbar-width: none;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+  visibility: hidden;
+}
+.tu-list::-webkit-scrollbar { display: none; }
+.tu-list.is-active { visibility: visible; }
+.tu-list--empty { align-content: center; }
+
+.tu-card {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  min-width: 0;
+  padding: calc(var(--u) * 0.45);
+  padding-bottom: calc(var(--u) * 0.55);
+  background: var(--color-surface-raised);
+  border: var(--tu-ring) solid transparent;
+  border-radius: var(--radius-md);
+  color: var(--color-text-secondary);
+  text-align: center;
+}
+.tu-card[aria-pressed="true"] {
+  background: var(--tu-solid);
+  border-color: var(--color-accent);
+  color: var(--color-text);
+}
+.tu-card.is-hand { background: rgba(255, 255, 255, 0.14); border-color: rgba(255, 255, 255, 0.5); color: var(--color-text); }
+@media (hover: hover) { .tu-card:hover:not([aria-pressed="true"]) { background: rgba(70, 70, 84, 0.78); color: var(--color-text); } }
+.tu-card:active { filter: brightness(1.2); }
+
+.tu-thumb {
+  display: block;
+  height: calc(var(--u) * 7.8);
+  padding: calc(var(--u) * 0.5) 0;
+  border-radius: calc(var(--radius-md) - var(--u) * 0.45);
+  background: rgba(255, 255, 255, 0.07);
+}
+.tu-thumb svg { display: block; width: 100%; height: 100%; overflow: visible; }
+
+/* Always two lines tall, so one long name cannot make a card or a row taller than its neighbours. */
+.tu-name {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: calc(var(--tu-label) * 1.16 * 2);
+  margin: calc(var(--u) * 0.55) calc(var(--u) * -0.35) 0; /* names may use the card's padding: every pixel saves a wrap */
+  font-size: var(--tu-label);
+  font-weight: var(--weight-medium);
+  line-height: 1.16;
+}
+.tu-name__text {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  text-wrap: balance;
+}
+
+.tu-card--clear .tu-thumb {
+  background: none;
+  border: var(--tu-line) dashed var(--color-hairline);
+  padding: calc(var(--u) * 2) 0;
+  color: var(--color-text-tertiary);
+}
+
+.tu-empty {
+  grid-column: 1 / -1;
+  align-self: center;
+  padding: calc(var(--u) * 4) 0;
+  text-align: center;
+  color: var(--color-text-tertiary);
+}
+
+/* Only exist when a list overflows: a hand cannot flick-scroll, so it gets something to hold. */
+.tu-more {
+  position: absolute;
+  left: 50%;
+  width: calc(var(--u) * 7);
+  height: calc(var(--u) * 3.4);
+  padding: calc(var(--u) * 0.4) 0;
+  margin-left: calc(var(--u) * -3.5);
+  background: var(--color-surface-raised);
+  border-radius: var(--radius-pill);
+}
+.tu-more--up { top: 0; }
+.tu-more--down { bottom: 0; }
+.tu-more.is-hand { background: rgba(255, 255, 255, 0.24); }
+
+/* ---------- Fit. Shoes have none: the box keeps its height so the panel never jumps, and shows nothing. ---------- */
+
+.tu-fitbox { flex: none; }
+.tu[data-cat="shoes"] .tu-fitbox { visibility: hidden; }
+
+.tu-caption {
+  flex: none;
+  margin-top: var(--tu-section);
+  margin-bottom: calc(var(--u) * 0.8);
+  padding-left: calc(var(--u) * 0.4);
+  font-size: var(--type-caption);
+  font-weight: var(--weight-medium);
+  letter-spacing: var(--tracking-caption);
+  line-height: 1;
+  text-transform: uppercase;
+  color: var(--color-text-tertiary);
+}
+
+.tu-fit {
+  flex: none;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: calc(var(--u) * 0.4);
+}
+
+.tu-seg {
+  height: calc(var(--tu-control) * 0.9);
+  background: var(--color-surface-raised);
+  border-radius: var(--radius-sm);
+  color: var(--color-text-secondary);
+  font-weight: var(--weight-medium);
+}
+.tu-seg[aria-pressed="true"] { background: var(--color-accent); color: var(--color-on-accent); }
+.tu-seg.is-hand:not([aria-pressed="true"]) { background: rgba(255, 255, 255, 0.2); color: var(--color-text); }
+@media (hover: hover) { .tu-seg:hover:not([aria-pressed="true"]) { color: var(--color-text); } }
+
+/* ---------- Filter: one control that steps through the camera looks ---------- */
+
+.tu-filterbox { flex: none; }
+
+.tu-filter {
+  display: flex;
+  align-items: center;
+  gap: calc(var(--u) * 0.8);
+  width: 100%;
+  height: calc(var(--tu-control) * 0.9);
+  padding: 0 calc(var(--u) * 0.9) 0 calc(var(--u) * 1);
+  background: var(--color-surface-raised);
+  border-radius: var(--radius-sm);
+  color: var(--color-text);
+  font-weight: var(--weight-medium);
+  text-align: left;
+}
+.tu-filter__swatch {
+  flex: none;
+  width: calc(var(--u) * 2.1);
+  height: calc(var(--u) * 2.1);
+  border-radius: 50%;
+  border: var(--tu-line) solid rgba(255, 255, 255, 0.35);
+  background: linear-gradient(135deg, #e9e4dc 0%, #8a8580 100%);
+}
+.tu-filter[data-filter="warm"] .tu-filter__swatch { background: linear-gradient(135deg, #ffd9a0 0%, #c46a2c 100%); }
+.tu-filter[data-filter="cool"] .tu-filter__swatch { background: linear-gradient(135deg, #cfe6ff 0%, #3c6aa8 100%); }
+.tu-filter[data-filter="film"] .tu-filter__swatch { background: linear-gradient(135deg, #f1c98a 0%, #2f6b6a 100%); }
+.tu-filter[data-filter="mono"] .tu-filter__swatch { background: linear-gradient(135deg, #f2f2f2 0%, #3a3a3a 100%); }
+.tu-filter__name { flex: 1 1 auto; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.tu-filter__next { flex: none; width: 1.1em; height: 1.1em; color: var(--color-text-tertiary); }
+.tu-filter.is-hand { background: rgba(255, 255, 255, 0.2); }
+@media (hover: hover) { .tu-filter:hover { background: rgba(70, 70, 84, 0.78); } }
+
+/* ---------- Back ---------- */
+
+.tu-back {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: calc(var(--u) * 0.5);
+  height: var(--tu-control);
+  margin-top: var(--tu-section);
+  padding-right: calc(var(--u) * 0.8);
+  background: var(--color-surface-raised);
+  border-radius: var(--radius-pill);
+  font-weight: var(--weight-medium);
+  color: var(--color-text-secondary);
+}
+.tu-back .tu-icon { flex: none; width: 1.25em; height: 1.25em; }
+.tu-back.is-hand { background: rgba(255, 255, 255, 0.2); color: var(--color-text); }
+@media (hover: hover) { .tu-back:hover { color: var(--color-text); } }
+
+/* ---------- Handle: where the panel went. Appears only after an auto-hide; H hides everything. ---------- */
+
+.tu-handle {
+  position: absolute;
+  right: var(--tu-inset);
+  top: 50%;
+  width: var(--tu-control);
+  height: var(--tu-control);
+  margin-top: calc(var(--tu-control) / -2);
+  padding: calc(var(--tu-control) * 0.21);
+  background: var(--color-surface);
+  border-radius: 50%;
+  color: var(--color-text-secondary);
+  pointer-events: auto;
+  visibility: hidden;
+  opacity: 0;
+  transition: opacity var(--duration-fast) ease;
+}
+.tu[data-panel="idle"] .tu-handle {
+  visibility: visible;
+  opacity: 1;
+  transition-delay: var(--duration-mode);
+}
+
+/* ---------- Framing guide: one line at the bottom ---------- */
+
+.tu-hint {
+  position: absolute;
+  left: 50%;
+  bottom: var(--safe-margin);
+  padding: calc(var(--u) * 1) calc(var(--u) * 2.2);
+  background: var(--color-surface);
+  border-radius: var(--radius-pill);
+  font-size: var(--type-small);
+  font-weight: 400;
+  white-space: nowrap;
+  color: var(--color-text-secondary);
+  transform: translateX(-50%);
+  visibility: hidden;
+  opacity: 0;
+  transition: opacity 500ms ease, visibility 0s linear 500ms;
+}
+.tu-hint.is-on {
+  visibility: visible;
+  opacity: 1;
+  transition: opacity 500ms ease;
+}
+
+/* ---------- Hand: a dot where the wrist is, and the dwell ring around it ---------- */
+
+.tu-hand {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 0;
+  height: 0;
+  will-change: transform;
+  visibility: hidden;
+}
+.tu-hand.is-on { visibility: visible; }
+
+.tu-hand svg {
+  position: absolute;
+  left: calc(var(--u) * -5.5);
+  top: calc(var(--u) * -5.5);
+  width: calc(var(--u) * 11);
+  height: calc(var(--u) * 11);
+  overflow: visible;
+  fill: none;
+}
+
+.tu-hand__disc { fill: rgba(0, 0, 0, 0.42); opacity: 0; }
+.tu-hand__track { stroke: rgba(255, 255, 255, 0.28); stroke-width: 9; opacity: 0; }
+.tu-hand__progress {
+  stroke: var(--color-accent);
+  stroke-width: 11;
+  stroke-linecap: round;
+  stroke-dasharray: 1 1;
+  stroke-dashoffset: 1;
+  opacity: 0;
+}
+.tu-hand__dot { fill: #fff; stroke: rgba(0, 0, 0, 0.5); stroke-width: 2.5; }
+
+.tu-hand.is-dwell .tu-hand__disc,
+.tu-hand.is-dwell .tu-hand__track,
+.tu-hand.is-dwell .tu-hand__progress { opacity: 1; }
+
+/* Seen but not acting (walking, turned away, both arms up, too close to the body): a quiet dot, never a ring. */
+.tu-hand.is-blocked .tu-hand__dot { fill: rgba(255, 255, 255, 0.5); stroke: rgba(0, 0, 0, 0.3); }
+
+/* Confirm stage of Clear and Back: the second hold draws a white ring, so the change of meaning is visible. */
+.tu-hand.is-confirm .tu-hand__progress { stroke: #fff; }
+.tu-card.is-confirm,
+.tu-back.is-confirm {
+  background: var(--tu-solid);
+  border-color: var(--color-accent);
+  color: var(--color-text);
+}
+.tu-back.is-confirm { border: var(--tu-ring) solid var(--color-accent); }
+.tu-card--clear.is-confirm .tu-thumb { border-color: rgba(255, 255, 255, 0.6); color: var(--color-text); }
+
+.tu-hand.is-fired svg { animation: tu-fired 320ms var(--ease-standard); }
+@keyframes tu-fired {
+  0% { transform: scale(1); }
+  40% { transform: scale(1.22); }
+  100% { transform: scale(1); }
+}
+
+/* ---------- Dev overlay ---------- */
+
+.tu-dev {
+  position: absolute;
+  left: var(--tu-inset);
+  top: var(--tu-inset);
+  width: max(240px, calc(var(--u) * 34));
+  max-height: calc(100% - var(--tu-inset) * 2);
+  overflow-y: auto;
+  scrollbar-width: none;
+  padding: calc(var(--u) * 1.4) calc(var(--u) * 1.6);
+  background: var(--color-surface);
+  border: var(--tu-line) solid var(--color-surface-line);
+  border-radius: var(--radius-md);
+  font-size: max(11.5px, calc(var(--u) * 1.5));
+  font-variant-numeric: tabular-nums;
+  pointer-events: auto;
+}
+.tu-dev[hidden] { display: none; }
+
+.tu-dev__stats {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: calc(var(--u) * 2);
+  row-gap: calc(var(--u) * 0.55);
+}
+.tu-dev__row {
+  display: flex;
+  justify-content: space-between;
+  gap: calc(var(--u) * 0.6);
+  white-space: nowrap;
+}
+.tu-dev__row dt { color: var(--color-text-tertiary); }
+.tu-dev__row dd { color: var(--color-text); }
+
+.tu-dev .tu-caption { padding-left: 0; }
+
+.tu-dev__sources {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: calc(var(--u) * 0.4);
+}
+
+.tu-source {
+  min-width: 0;
+  height: max(26px, calc(var(--u) * 3.4));
+  padding: 0 calc(var(--u) * 0.6);
+  overflow: hidden;
+  background: var(--color-surface-raised);
+  border-radius: var(--radius-sm);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--color-text-secondary);
+}
+.tu-source[aria-pressed="true"] { background: var(--color-accent); color: var(--color-on-accent); }
+@media (hover: hover) { .tu-source:hover:not([aria-pressed="true"]) { color: var(--color-text); } }
+
+.tu-dev__record {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: calc(var(--u) * 0.6);
+  width: 100%;
+  color: var(--color-text);
+}
+.tu-dev__record .tu-icon { flex: none; width: 1em; height: 1em; color: #ff4d5e; }
+.tu-dev__record:disabled { cursor: default; opacity: 0.45; }
+.tu-dev__note { margin-top: calc(var(--u) * 0.6); color: var(--color-text-tertiary); white-space: normal; }
+
+/* ---------- Guided test recording: big enough to read from where the person stands ---------- */
+
+.tu-rec {
+  position: absolute;
+  left: 50%;
+  top: var(--safe-margin);
+  width: min(calc(100% - var(--safe-margin) * 2), calc(var(--u) * 62));
+  padding: calc(var(--u) * 2.4) calc(var(--u) * 3) calc(var(--u) * 2.2);
+  transform: translateX(-50%);
+  background: var(--color-surface);
+  border: var(--tu-line) solid var(--color-surface-line);
+  border-radius: var(--radius-lg);
+  text-align: center;
+  pointer-events: auto;
+}
+.tu-rec__badge {
+  display: inline-flex;
+  align-items: center;
+  gap: calc(var(--u) * 0.7);
+  font-size: var(--type-caption);
+  font-weight: var(--weight-medium);
+  letter-spacing: var(--tracking-caption);
+  text-transform: uppercase;
+  color: var(--color-text-secondary);
+}
+.tu-rec__dot { width: calc(var(--u) * 1.1); height: calc(var(--u) * 1.1); border-radius: 50%; background: rgba(255, 255, 255, 0.5); }
+.tu-rec[data-phase="rec"] .tu-rec__dot { background: #ff3b4e; }
+.tu-rec[data-phase="done"] .tu-rec__dot { background: #34c77b; }
+.tu-rec__title {
+  margin-top: calc(var(--u) * 1.2);
+  font-size: calc(var(--u) * 4.6);
+  font-weight: var(--weight-medium);
+  line-height: 1.1;
+  color: var(--color-text);
+}
+.tu-rec__detail { margin-top: calc(var(--u) * 0.9); font-size: var(--type-body); color: var(--color-text-secondary); }
+.tu-rec__bar {
+  margin-top: calc(var(--u) * 2);
+  height: max(3px, calc(var(--u) * 0.45));
+  overflow: hidden;
+  border-radius: var(--radius-pill);
+  background: rgba(255, 255, 255, 0.14);
+}
+.tu-rec__fill {
+  display: block;
+  height: 100%;
+  background: var(--color-accent);
+  transform: scaleX(0);
+  transform-origin: left center;
+}
+.tu-rec__step { margin-top: calc(var(--u) * 1); min-height: 1.2em; font-size: var(--type-small); color: var(--color-text-tertiary); }
+.tu-rec__cancel {
+  margin-top: calc(var(--u) * 1.2);
+  height: max(32px, calc(var(--u) * 4));
+  padding: 0 calc(var(--u) * 2.4);
+  background: var(--color-surface-raised);
+  border-radius: var(--radius-pill);
+  color: var(--color-text-secondary);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tu-panel, .tu[data-panel] .tu-panel { transition-duration: 1ms; transition-delay: 0s; }
+  .tu-hand.is-fired svg { animation: none; }
+}
