@@ -7,6 +7,7 @@ rm -rf site
 cp -r web site
 mkdir site/demo site/api
 cp demo/index.html site/demo/
+cp docs/share.jpg site/demo/
 cp -r demo/clips site/clips
 echo '{"timezone": null}' > site/api/status
 echo '{"ok": false, "reason": "no-location"}' > site/api/weather
