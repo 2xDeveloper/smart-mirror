@@ -129,9 +129,13 @@ async def check_pairing(connect, clip) -> None:
     check("nearly every frame has a pose", len(posed) >= 0.9 * len(items), f"{len(posed)} of {len(items)}")
     between = sum(1 for h, _ in posed if h["interpolated"])
     check("although the tracker sees only some of the frames", 0.2 * len(posed) < between < 0.9 * len(posed), f"{between} poses lie between two tracked frames")
+    period = 1000 / FPS
+    # The clip starts over after its last frame, which a camera never does. The tracker may miss the last frames of a round, and
+    # they keep the pose before them on purpose (EPOCH_END_HOLD_MS). They say nothing about the timing, so they are left out.
+    held = math.ceil(pipeline.EPOCH_END_HOLD_MS / period)
+    posed = [(h, p) for h, p in posed if h["clipFrame"] < len(clip) - held]
     x_err = max(abs(p[0, 0] - position(h["t"])[0]) for h, p in posed)
     y_err = max(abs(p[0, 1] - position(h["t"])[1]) for h, p in posed)
-    period = 1000 / FPS
     stale = max(abs(position(h["t"] - period)[1] - position(h["t"])[1]) for h, _ in posed)
     check("steady motion: the pose is exactly where the point was in that frame", x_err < 1e-4, f"worst error {x_err:.1e}")
     check("swinging motion: closer than a pose that is one frame old", y_err < 0.5 * stale, f"worst error {y_err:.4f}, one frame late would be {stale:.4f}")
